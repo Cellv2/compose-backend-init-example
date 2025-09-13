@@ -1,0 +1,47 @@
+services:
+  backend:
+    build: backend
+    image: nodetest-api_server
+    container_name: api_server
+    ports:
+      - 3000:3000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+  backend-setup:
+    image: alpine/curl
+    container_name: backend-setup
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      HELLO_STATEMENT: ${HELLO_STATEMENT}
+    command:
+      [
+        "sh",
+        "-c",
+        "echo 'statement: ${HELLO_STATEMENT}' &&
+        echo 'calling health endpoint at ---' &&
+        curl -s 'http://backend:3000'
+        # && exit 1
+        "
+      ]
+  frontend:
+    image: alpine/curl
+    container_name: frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+      backend-setup:
+        condition: service_completed_successfully
+    command:
+      [
+        "sh",
+        "-c",
+        "result=$(curl -s 'http://backend:3000') &&
+        echo \"result: '$result'\"
+        "
+      ]
+
